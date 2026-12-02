@@ -24,6 +24,22 @@ object Prefs {
         get() = sp.getBoolean("quick_notification", false)
         set(v) = sp.edit().putBoolean("quick_notification", v).apply()
 
+    var bubbleLinkedInOnly: Boolean
+        get() = sp.getBoolean("bubble_linkedin_only", false)
+        set(v) = sp.edit().putBoolean("bubble_linkedin_only", v).apply()
+
+    var bubbleHidden: Boolean
+        get() = sp.getBoolean("bubble_hidden", false)
+        set(v) = sp.edit().putBoolean("bubble_hidden", v).apply()
+
+    var bubbleX: Int
+        get() = sp.getInt("bubble_x", -1)
+        set(v) = sp.edit().putInt("bubble_x", v).apply()
+
+    var bubbleY: Int
+        get() = sp.getInt("bubble_y", -1)
+        set(v) = sp.edit().putInt("bubble_y", v).apply()
+
     var lastSeenClipboard: Int
         get() = sp.getInt("last_seen", 0)
         set(v) = sp.edit().putInt("last_seen", v).apply()

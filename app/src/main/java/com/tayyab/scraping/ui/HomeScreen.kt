@@ -51,6 +51,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.material.icons.outlined.AdsClick
+import androidx.compose.ui.platform.LocalContext
 import com.tayyab.scraping.data.Clip
 import com.tayyab.scraping.data.LinkTools
 import java.util.Calendar
@@ -60,6 +64,7 @@ private val filters = listOf("All", "LinkedIn", "With link", "Pinned")
 @Composable
 fun HomeScreen(
     clips: List<Clip>,
+    cursorOn: Boolean,
     detected: String?,
     onSaveDetected: () -> Unit,
     onDismissDetected: () -> Unit,
@@ -107,6 +112,7 @@ fun HomeScreen(
                 ) { Icon(Icons.Outlined.Tune, "Settings", tint = Palette.Text, modifier = Modifier.size(20.dp)) }
             }
         }
+        item { CursorCard(cursorOn) }
         item {
             StatsStrip(
                 total = clips.size,
@@ -292,7 +298,7 @@ private fun EmptyGuide() {
 @Composable
 fun GuideSteps() {
     val steps = listOf(
-        "Select text" to "In LinkedIn, long-press a post, select text, open the menu (three dots) and tap Save to Scraping.",
+        "Screen Cursor" to "Open LinkedIn and tap the floating Scraping bubble. Drag the cursor or swipe over text, then Copy, Edit, Save or Share.",
         "Add the link" to "Tap Share on the same post, choose Scraping. The post link joins your last capture automatically.",
         "Copy anything" to "Copied text is saved when you open Scraping, or tap Save copied from the quick tile or notification.",
     )
@@ -315,5 +321,50 @@ fun GuideSteps() {
 private fun NoMatch() {
     Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
         Text("Nothing matches this view", color = Palette.Muted, fontSize = 14.sp)
+    }
+}
+
+@Composable
+private fun CursorCard(on: Boolean) {
+    val ctx = LocalContext.current
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape)
+            .background(if (on) Palette.Surface else Palette.Gold.copy(alpha = 0.07f))
+            .border(1.dp, if (on) Palette.Line else Palette.Gold.copy(alpha = 0.7f), shape)
+            .padding(16.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(38.dp).clip(CircleShape).background(Palette.Blue.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Outlined.AdsClick, null, tint = if (on) Palette.Blue else Palette.Gold, modifier = Modifier.size(20.dp)) }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Eyebrow(if (on) "Screen Cursor  |  On" else "Screen Cursor  |  Off", if (on) Palette.Blue else Palette.Gold)
+                Text(
+                    if (on) "Tap the bubble on LinkedIn to select text" else "Select any text on LinkedIn",
+                    color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            if (on) "Works on posts, comments, profiles and messages, even where LinkedIn does not allow copying."
+            else "Turn it on once: Accessibility > Downloaded apps (or Installed services) > Scraping Screen Cursor > On.",
+            color = Palette.Muted, fontSize = 12.5.sp, lineHeight = 18.sp,
+        )
+        Spacer(Modifier.height(12.dp))
+        if (on) {
+            ActionPill(Icons.Outlined.AdsClick, "Open LinkedIn", primary = true) {
+                val i = ctx.packageManager.getLaunchIntentForPackage("com.linkedin.android")
+                if (i != null) ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                else Actions.open(ctx, "https://www.linkedin.com/feed/")
+            }
+        } else {
+            ActionPill(Icons.Outlined.AdsClick, "Turn on Screen Cursor", primary = true) {
+                ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
     }
 }

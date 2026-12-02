@@ -8,6 +8,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
+import com.tayyab.scraping.cursor.ScreenCursorService
 import com.tayyab.scraping.data.CaptureResult
 import com.tayyab.scraping.data.ClipStore
 import com.tayyab.scraping.data.Clipboard
@@ -24,6 +25,7 @@ class MainActivity : ComponentActivity() {
     private val detected = mutableStateOf<String?>(null)
     private val flash = mutableStateOf<String?>(null)
     private val openId = mutableStateOf(0L)
+    private val cursorOn = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -41,10 +43,16 @@ class MainActivity : ComponentActivity() {
                     detected = detected,
                     flash = flash,
                     openId = openId,
+                    cursorOn = cursorOn.value,
                     onSaveClipboard = { saveClipboard() },
                 )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        cursorOn.value = ScreenCursorService.isEnabled(this)
     }
 
     override fun onNewIntent(intent: Intent) {

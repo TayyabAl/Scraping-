@@ -47,6 +47,7 @@ fun VaultApp(
     detected: MutableState<String?>,
     flash: MutableState<String?>,
     openId: MutableState<Long>,
+    cursorOn: Boolean,
     onSaveClipboard: () -> Unit,
 ) {
     val clips by ClipStore.clips.collectAsStateWithLifecycle()
@@ -127,6 +128,7 @@ fun VaultApp(
             when (s) {
                 Screen.Home -> HomeScreen(
                     clips = clips,
+                    cursorOn = cursorOn,
                     detected = detected.value,
                     onSaveDetected = onSaveClipboard,
                     onDismissDetected = { detected.value = null },
@@ -151,6 +153,7 @@ fun VaultApp(
                 }
                 Screen.Settings -> SettingsScreen(
                     clips = clips,
+                    cursorOn = cursorOn,
                     onBack = { screen = Screen.Home },
                     onMessage = { toast(it) },
                 )

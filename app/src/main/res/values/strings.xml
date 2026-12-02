@@ -2,4 +2,6 @@
     <string name="app_name">Scraping</string>
     <string name="process_label">Save to Scraping</string>
     <string name="tile_label">Save copied</string>
+    <string name="cursor_label">Scraping Screen Cursor</string>
+    <string name="cursor_description">Shows a floating Scraping bubble. Tap it to read the text on the current screen (for example a LinkedIn post) and select it with a cursor to copy, edit, share or save. Text is only read when you tap the bubble and stays on your phone.</string>
 </resources>

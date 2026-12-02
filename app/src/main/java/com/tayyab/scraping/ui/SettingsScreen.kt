@@ -1,7 +1,11 @@
 package com.tayyab.scraping.ui
 
 import android.Manifest
+import android.content.Intent
 import android.os.Build
+import android.provider.Settings
+import androidx.compose.material.icons.outlined.AdsClick
+import com.tayyab.scraping.cursor.ScreenCursorService
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -50,6 +54,7 @@ import com.tayyab.scraping.data.Prefs
 @Composable
 fun SettingsScreen(
     clips: List<Clip>,
+    cursorOn: Boolean,
     onBack: () -> Unit,
     onMessage: (String) -> Unit,
 ) {
@@ -58,6 +63,8 @@ fun SettingsScreen(
     var withLink by remember { mutableStateOf(Prefs.copyWithLink) }
     var quick by remember { mutableStateOf(Prefs.quickNotification) }
     var confirmClear by remember { mutableStateOf(false) }
+    var linkedInOnly by remember { mutableStateOf(Prefs.bubbleLinkedInOnly) }
+    var bubbleHidden by remember { mutableStateOf(Prefs.bubbleHidden) }
 
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) QuickNotification.show(ctx) else onMessage("Allow notifications to show the quick button")
@@ -83,6 +90,26 @@ fun SettingsScreen(
                     "Quick tile: pull down the status bar, tap the pencil (edit) icon and drag Save copied into your tiles.",
                     color = Palette.Muted, fontSize = 12.5.sp, lineHeight = 18.sp,
                 )
+            }
+
+            SectionCard {
+                Eyebrow("Screen Cursor")
+                LinkRow(
+                    Icons.Outlined.AdsClick,
+                    if (cursorOn) "Screen Cursor is on" else "Turn on Screen Cursor",
+                    "Opens Accessibility settings",
+                    if (cursorOn) Palette.Blue else Palette.Gold,
+                ) {
+                    ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+                ToggleRow("Show bubble only in LinkedIn", "Hide the floating bubble in other apps", linkedInOnly) {
+                    linkedInOnly = it; Prefs.bubbleLinkedInOnly = it
+                    ScreenCursorService.instance?.refreshBubble()
+                }
+                ToggleRow("Hide bubble", "Keep the service on but hide the bubble", bubbleHidden) {
+                    bubbleHidden = it; Prefs.bubbleHidden = it
+                    ScreenCursorService.instance?.refreshBubble()
+                }
             }
 
             SectionCard {
