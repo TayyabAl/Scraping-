@@ -24,6 +24,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.hypot
 
+private enum class Mode { NONE, CURSOR, PAINT }
+
 private val BG = Color.parseColor("#0A0E16")
 private val SURFACE = Color.parseColor("#111725")
 private val SURFACE2 = Color.parseColor("#172033")
@@ -322,7 +324,6 @@ class SelectionOverlay(
         private val handleOffset get() = dp(52f)
         private var hover = -1
 
-        private enum class Mode { NONE, CURSOR, PAINT }
         private var mode = Mode.NONE
         private val down = PointF()
         private val grab = PointF()
