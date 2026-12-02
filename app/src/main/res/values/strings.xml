@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Scraping</string>
+    <string name="process_label">Save to Scraping</string>
+    <string name="tile_label">Save copied</string>
+</resources>
