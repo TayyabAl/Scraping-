@@ -112,7 +112,7 @@ fun HomeScreen(
                 ) { Icon(Icons.Outlined.Tune, "Settings", tint = Palette.Text, modifier = Modifier.size(20.dp)) }
             }
         }
-        item { CursorCard(cursorOn) }
+        item { ScreenshotCard() }
         item {
             StatsStrip(
                 total = clips.size,
@@ -298,7 +298,7 @@ private fun EmptyGuide() {
 @Composable
 fun GuideSteps() {
     val steps = listOf(
-        "Screen Cursor" to "Open LinkedIn and tap the floating Scraping bubble. Drag the cursor or swipe over text, then Copy, Edit, Save or Share.",
+        "Screenshot" to "In LinkedIn take a screenshot (three-finger swipe), tap Share and choose Scraping text. Drag the cursor or swipe over lines, then Copy, Edit, Save or Share.",
         "Add the link" to "Tap Share on the same post, choose Scraping. The post link joins your last capture automatically.",
         "Copy anything" to "Copied text is saved when you open Scraping, or tap Save copied from the quick tile or notification.",
     )
@@ -364,6 +364,47 @@ private fun CursorCard(on: Boolean) {
         } else {
             ActionPill(Icons.Outlined.AdsClick, "Turn on Screen Cursor", primary = true) {
                 ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScreenshotCard() {
+    val ctx = LocalContext.current
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(Palette.Surface)
+            .border(1.dp, Palette.Gold.copy(alpha = 0.55f), shape).padding(16.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(38.dp).clip(CircleShape).background(Palette.Gold.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Outlined.AdsClick, null, tint = Palette.Gold, modifier = Modifier.size(20.dp)) }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Eyebrow("Screenshot to text  |  No permission")
+                Text("Copy any LinkedIn text", color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Screenshot the post, tap Share and choose Scraping text. Every line becomes selectable with the cursor.",
+            color = Palette.Muted, fontSize = 12.5.sp, lineHeight = 18.sp,
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ActionPill(Icons.Outlined.ContentPaste, "Pick screenshot", Modifier.weight(1f), primary = true) {
+                ctx.startActivity(
+                    Intent(ctx, com.tayyab.scraping.ocr.ScreenshotTextActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+            ActionPill(Icons.Outlined.Link, "Open LinkedIn", Modifier.weight(1f)) {
+                val i = ctx.packageManager.getLaunchIntentForPackage("com.linkedin.android")
+                if (i != null) ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                else Actions.open(ctx, "https://www.linkedin.com/feed/")
             }
         }
     }

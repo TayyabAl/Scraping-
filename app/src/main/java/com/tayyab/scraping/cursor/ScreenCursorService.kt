@@ -22,7 +22,7 @@ import com.tayyab.scraping.data.Clipboard
 import com.tayyab.scraping.data.Prefs
 
 /** One piece of on-screen text with its position. */
-data class TextBlock(val text: String, val bounds: Rect)
+data class TextBlock(val text: String, val bounds: Rect, val group: Int = -1)
 
 /**
  * Screen Cursor: floating bubble over any app. Tap it and every piece of text on the

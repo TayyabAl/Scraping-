@@ -93,7 +93,7 @@ fun SettingsScreen(
             }
 
             SectionCard {
-                Eyebrow("Screen Cursor")
+                Eyebrow("Screen Cursor  |  Advanced, needs Accessibility")
                 LinkRow(
                     Icons.Outlined.AdsClick,
                     if (cursorOn) "Screen Cursor is on" else "Turn on Screen Cursor",
