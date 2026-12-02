@@ -105,6 +105,7 @@ fun DetailScreen(
                 Field("Share link", link, { link = it }, singleLine = true)
                 Field("Note", note, { note = it }, minLines = 2)
             } else {
+                Text("Long-press the text to select, then Copy", color = Palette.Muted, fontSize = 11.5.sp)
                 SelectionContainer {
                     Text(
                         clip.title, color = Palette.Text, fontSize = 16.5.sp, lineHeight = 26.sp,

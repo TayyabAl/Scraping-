@@ -299,7 +299,7 @@ private fun EmptyGuide() {
 fun GuideSteps() {
     val steps = listOf(
         "Screen Cursor" to "Open LinkedIn and tap the floating Scraping bubble. Drag the cursor or swipe over text, then Copy, Edit, Save or Share.",
-        "Add the link" to "Tap Share on the same post, choose Scraping. The post link joins your last capture automatically.",
+        "Share the post" to "In LinkedIn tap Share (or Send) on any post and choose Scraping. The full post text opens here ready to select and copy, with its link.",
         "Copy anything" to "Copied text is saved when you open Scraping, or tap Save copied from the quick tile or notification.",
     )
     steps.forEachIndexed { i, (t, d) ->

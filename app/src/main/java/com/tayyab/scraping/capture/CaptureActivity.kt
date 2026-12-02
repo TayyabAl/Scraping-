@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,6 +60,7 @@ import com.tayyab.scraping.ui.GoldLine
 import com.tayyab.scraping.ui.Palette
 import com.tayyab.scraping.ui.ScrapingTheme
 import kotlinx.coroutines.delay
+import kotlin.concurrent.thread
 
 /**
  * Invisible capture screen. Handles:
@@ -75,6 +77,7 @@ class CaptureActivity : ComponentActivity() {
 
     private var outcome by mutableStateOf<Pair<CaptureResult, Clip?>?>(null)
     private var waitingForClipboard = false
+    private var loading by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -84,6 +87,7 @@ class CaptureActivity : ComponentActivity() {
         setContent {
             ScrapingTheme {
                 CaptureOverlay(
+                    loading = loading,
                     outcome = outcome,
                     onOpen = {
                         startActivity(
@@ -106,7 +110,7 @@ class CaptureActivity : ComponentActivity() {
             Intent.ACTION_SEND -> {
                 val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
                     ?: intent.getStringExtra(Intent.EXTRA_SUBJECT)
-                handle(text, detectSource("Shared"))
+                shared(text, detectSource("Shared"))
             }
             ACTION_CLIPBOARD -> waitingForClipboard = true
             else -> finish()
@@ -136,6 +140,38 @@ class CaptureActivity : ComponentActivity() {
         }
     }
 
+    /** Share from LinkedIn gives only a link: read the post text from it, then open it selectable. */
+    private fun shared(text: String?, source: String) {
+        val input = text?.trim().orEmpty()
+        val (body, link, _) = LinkTools.split(input)
+        val isLinkedIn = link.contains("linkedin", true) || link.contains("lnkd.in", true)
+        if (body.isNotEmpty() || !isLinkedIn) {
+            handle(text, source)
+            return
+        }
+        loading = true
+        thread {
+            val post = PostFetcher.fetch(link)
+            runOnUiThread {
+                loading = false
+                if (post.isNullOrBlank()) {
+                    handle(input, "LinkedIn")
+                } else {
+                    val result = ClipStore.capture(post + "\n\n" + link, "LinkedIn")
+                    result.second?.let {
+                        Clipboard.write(this, it.combined(true))
+                        startActivity(
+                            Intent(this, MainActivity::class.java)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                                .putExtra(MainActivity.EXTRA_OPEN_ID, it.id)
+                        )
+                        finish()
+                    } ?: run { outcome = result }
+                }
+            }
+        }
+    }
+
     private fun handle(text: String?, source: String) {
         val result = ClipStore.capture(text, source)
         result.second?.let { Clipboard.write(this, it.combined(true)) }
@@ -145,6 +181,7 @@ class CaptureActivity : ComponentActivity() {
 
 @Composable
 private fun CaptureOverlay(
+    loading: Boolean,
     outcome: Pair<CaptureResult, Clip?>?,
     onOpen: () -> Unit,
     onDone: () -> Unit,
@@ -163,6 +200,21 @@ private fun CaptureOverlay(
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDone() },
         contentAlignment = Alignment.BottomCenter,
     ) {
+        if (loading) {
+            val shape = RoundedCornerShape(24.dp)
+            Row(
+                Modifier.navigationBarsPadding().padding(14.dp).fillMaxWidth().clip(shape)
+                    .background(Palette.Surface).border(1.dp, Palette.Line, shape).padding(20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircularProgressIndicator(color = Palette.Gold, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Eyebrow("Scraping")
+                    Text("Reading post text", color = Palette.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
         AnimatedVisibility(
             visible = visible && outcome != null,
             enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
@@ -215,7 +267,14 @@ private fun CaptureOverlay(
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                         }
-                    } else if (result == CaptureResult.SAVED) {
+                    }
+                    if (clip.text.isBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Link saved. Post text could not be read (private post or no internet).",
+                            color = Palette.Muted, fontSize = 12.sp, lineHeight = 17.sp,
+                        )
+                    } else if (result == CaptureResult.SAVED && clip.link.isBlank()) {
                         Spacer(Modifier.height(8.dp))
                         Text(
                             "Tip: now share the post to Scraping and its link joins this text.",
