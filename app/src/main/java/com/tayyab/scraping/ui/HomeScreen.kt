@@ -327,6 +327,8 @@ private fun NoMatch() {
 @Composable
 private fun CursorCard(on: Boolean) {
     val ctx = LocalContext.current
+    var showBlocking by remember { mutableStateOf(false) }
+    if (showBlocking) BlockingAppsDialog { showBlocking = false }
     val shape = RoundedCornerShape(20.dp)
     Column(
         Modifier.fillMaxWidth().clip(shape)
@@ -351,7 +353,7 @@ private fun CursorCard(on: Boolean) {
         Spacer(Modifier.height(8.dp))
         Text(
             if (on) "Works on posts, comments, profiles and messages, even where LinkedIn does not allow copying."
-            else "Turn it on once: Accessibility > Downloaded apps > Scraping Screen Cursor > On > Allow.\n\nIf Allow does not work, another app is drawing over the screen. Tap Find blocking app, turn off every app in that list for now, then try Allow again.",
+            else "Turn it on once: Accessibility > Downloaded apps > Scraping Screen Cursor > On > Allow.\n\nIf Allow does not work, another app is drawing over the screen. Tap Find blocking app and Force stop the apps it lists, then try Allow again.",
             color = Palette.Muted, fontSize = 12.5.sp, lineHeight = 18.sp,
         )
         Spacer(Modifier.height(12.dp))
@@ -366,13 +368,7 @@ private fun CursorCard(on: Boolean) {
                 ActionPill(Icons.Outlined.AdsClick, "Turn on", Modifier.weight(1f), primary = true) {
                     ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
-                ActionPill(Icons.Outlined.Search, "Find blocking app", Modifier.weight(1.2f)) {
-                    try {
-                        ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    } catch (_: Exception) {
-                        ctx.startActivity(Intent(Settings.ACTION_APPLICATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }
-                }
+                ActionPill(Icons.Outlined.Search, "Find blocking app", Modifier.weight(1.2f)) { showBlocking = true }
             }
         }
     }
