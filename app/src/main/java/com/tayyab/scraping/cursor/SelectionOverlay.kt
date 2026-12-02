@@ -2,7 +2,6 @@ package com.tayyab.scraping.cursor
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
@@ -52,8 +51,6 @@ class SelectionOverlay(
     private val onSave: (String) -> Unit,
     private val onShare: (String) -> Unit,
     private val onClose: () -> Unit,
-    private val image: Bitmap? = null,
-    private val eyebrow: String = "SCRAPING  CURSOR",
 ) : FrameLayout(context) {
 
     private val d = resources.displayMetrics.density
@@ -100,18 +97,8 @@ class SelectionOverlay(
         return super.dispatchKeyEvent(event)
     }
 
-    /** Lines of the same paragraph are joined with a space, separate pieces with a blank line. */
-    private fun selectedText(): String {
-        val sb = StringBuilder()
-        var lastGroup = Int.MIN_VALUE
-        selected.sorted().forEach { i ->
-            val b = blocks[i]
-            if (sb.isNotEmpty()) sb.append(if (b.group >= 0 && b.group == lastGroup) " " else "\n\n")
-            sb.append(b.text.trim())
-            lastGroup = b.group
-        }
-        return sb.toString()
-    }
+    private fun selectedText(): String =
+        selected.sorted().joinToString("\n\n") { blocks[it].text }
 
     private fun updateCount() {
         countLabel.text = if (selected.isEmpty()) "${blocks.size} texts found" else "${selected.size} selected"
@@ -181,7 +168,7 @@ class SelectionOverlay(
             gravity = Gravity.CENTER_VERTICAL
             val col = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(label(eyebrow, 10f, GOLD, true).apply { letterSpacing = 0.22f })
+                addView(label("SCRAPING  CURSOR", 10f, GOLD, true).apply { letterSpacing = 0.22f })
                 addView(label("Select text", 19f, TEXT, true))
             }
             addView(col, LinearLayout.LayoutParams(0, -2, 1f))
@@ -345,34 +332,12 @@ class SelectionOverlay(
         private var paintSelect = true
         private val slop = ViewConfiguration.get(context).scaledTouchSlop
 
-        private val imgDst = RectF()
-        private var scale = 1f
-        private var offX = 0f
-        private var offY = 0f
-        private val bmpPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-        private val imgScrim = Paint().apply { color = Color.argb(95, 6, 9, 15) }
-
         override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-            image?.let { bmp ->
-                val top = statusBar + dp(80f)
-                val bottom = h - navBar - dp(150f)
-                val availH = (bottom - top).coerceAtLeast(h * 0.5f)
-                val availW = w - dp(12f)
-                scale = minOf(availW / bmp.width, availH / bmp.height)
-                val dw = bmp.width * scale
-                val dh = bmp.height * scale
-                offX = (w - dw) / 2f
-                offY = top + (availH - dh) / 2f
-                imgDst.set(offX, offY, offX + dw, offY + dh)
-            }
             if (cursor.x < 0) cursor.set(w / 2f, h * 0.42f)
             hover = blockAt(cursor.x, cursor.y)
         }
 
         private fun sx(r: RectF): RectF {
-            if (image != null) {
-                return RectF(offX + r.left * scale, offY + r.top * scale, offX + r.right * scale, offY + r.bottom * scale)
-            }
             getLocationOnScreen(origin)
             return RectF(r.left - origin[0], r.top - origin[1], r.right - origin[0], r.bottom - origin[1])
         }
@@ -391,13 +356,7 @@ class SelectionOverlay(
         }
 
         override fun onDraw(c: Canvas) {
-            if (image != null) {
-                c.drawColor(BG)
-                c.drawBitmap(image, null, imgDst, bmpPaint)
-                c.drawRect(imgDst, imgScrim)
-            } else {
-                c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), scrim)
-            }
+            c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), scrim)
             val rad = dp(8f)
             rects.forEachIndexed { i, r0 ->
                 val r = sx(r0).apply { inset(-dp(2f), -dp(2f)) }

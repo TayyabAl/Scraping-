@@ -44,20 +44,6 @@
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".ocr.ScreenshotTextActivity"
-            android:exported="true"
-            android:excludeFromRecents="true"
-            android:windowSoftInputMode="adjustResize"
-            android:label="@string/ocr_label">
-            <!-- Screenshot -> Share -> Scraping -->
-            <intent-filter android:label="@string/ocr_label">
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="image/*" />
-            </intent-filter>
-        </activity>
-
         <service
             android:name=".capture.QuickCaptureTile"
             android:exported="true"
