@@ -36,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -298,7 +299,7 @@ private fun EmptyGuide() {
 @Composable
 fun GuideSteps() {
     val steps = listOf(
-        "Screen Cursor" to "Open LinkedIn and tap the floating Scraping bubble. Drag the cursor or swipe over text, then Copy, Edit, Save or Share.",
+        "Floating bubble" to "Tap Start bubble once, then open LinkedIn and tap the bubble. Drag the cursor or swipe over text, then Copy, Edit, Save or Share.",
         "Share the post" to "In LinkedIn tap Share (or Send) on any post and choose Scraping. The full post text opens here ready to select and copy, with its link.",
         "Copy anything" to "Copied text is saved when you open Scraping, or tap Save copied from the quick tile or notification.",
     )
@@ -327,48 +328,62 @@ private fun NoMatch() {
 @Composable
 private fun CursorCard(on: Boolean) {
     val ctx = LocalContext.current
-    var showBlocking by remember { mutableStateOf(false) }
-    if (showBlocking) BlockingAppsDialog { showBlocking = false }
+    var bubbleOn by remember { mutableStateOf(com.tayyab.scraping.bubble.BubbleService.running) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            bubbleOn = com.tayyab.scraping.bubble.BubbleService.running
+            kotlinx.coroutines.delay(800)
+        }
+    }
+    val active = on || bubbleOn
     val shape = RoundedCornerShape(20.dp)
     Column(
         Modifier.fillMaxWidth().clip(shape)
-            .background(if (on) Palette.Surface else Palette.Gold.copy(alpha = 0.07f))
-            .border(1.dp, if (on) Palette.Line else Palette.Gold.copy(alpha = 0.7f), shape)
+            .background(if (active) Palette.Surface else Palette.Gold.copy(alpha = 0.07f))
+            .border(1.dp, if (active) Palette.Blue.copy(alpha = 0.6f) else Palette.Gold.copy(alpha = 0.7f), shape)
             .padding(16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(38.dp).clip(CircleShape).background(Palette.Blue.copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Outlined.AdsClick, null, tint = if (on) Palette.Blue else Palette.Gold, modifier = Modifier.size(20.dp)) }
+            ) { Icon(Icons.Outlined.AdsClick, null, tint = if (active) Palette.Blue else Palette.Gold, modifier = Modifier.size(20.dp)) }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Eyebrow(if (on) "Screen Cursor  |  On" else "Screen Cursor  |  Off", if (on) Palette.Blue else Palette.Gold)
+                Eyebrow(if (active) "Floating bubble  |  On" else "Floating bubble  |  Off", if (active) Palette.Blue else Palette.Gold)
                 Text(
-                    if (on) "Tap the bubble on LinkedIn to select text" else "Select any text on LinkedIn",
+                    if (active) "Tap the bubble on LinkedIn to select text" else "Select any text on LinkedIn",
                     color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                 )
             }
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            if (on) "Works on posts, comments, profiles and messages, even where LinkedIn does not allow copying."
-            else "Turn it on once: Accessibility > Downloaded apps > Scraping Screen Cursor > On > Allow.\n\nIf Allow does not work, another app is drawing over the screen. Tap Find blocking app and Force stop the apps it lists, then try Allow again.",
+            if (active) "Tap the bubble, drag the cursor or swipe over text, then Copy, Edit, Save or Share."
+            else "Tap Start bubble. Turn ON Scraping in Display over other apps, press back, then tap Start now.",
             color = Palette.Muted, fontSize = 12.5.sp, lineHeight = 18.sp,
         )
         Spacer(Modifier.height(12.dp))
-        if (on) {
-            ActionPill(Icons.Outlined.AdsClick, "Open LinkedIn", primary = true) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (bubbleOn) {
+                ActionPill(Icons.Outlined.Close, "Stop bubble", Modifier.weight(1f)) {
+                    ctx.startService(
+                        Intent(ctx, com.tayyab.scraping.bubble.BubbleService::class.java)
+                            .setAction(com.tayyab.scraping.bubble.BubbleService.ACTION_STOP)
+                    )
+                }
+            } else if (!on) {
+                ActionPill(Icons.Outlined.AdsClick, "Start bubble", Modifier.weight(1f), primary = true) {
+                    ctx.startActivity(
+                        Intent(ctx, com.tayyab.scraping.bubble.BubbleStartActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
+            }
+            ActionPill(Icons.Outlined.Link, "Open LinkedIn", Modifier.weight(1f), primary = active) {
                 val i = ctx.packageManager.getLaunchIntentForPackage("com.linkedin.android")
                 if (i != null) ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 else Actions.open(ctx, "https://www.linkedin.com/feed/")
-            }
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionPill(Icons.Outlined.AdsClick, "Turn on", Modifier.weight(1f), primary = true) {
-                    ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }
-                ActionPill(Icons.Outlined.Search, "Find blocking app", Modifier.weight(1.2f)) { showBlocking = true }
             }
         }
     }

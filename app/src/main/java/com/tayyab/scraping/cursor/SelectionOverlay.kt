@@ -97,8 +97,18 @@ class SelectionOverlay(
         return super.dispatchKeyEvent(event)
     }
 
-    private fun selectedText(): String =
-        selected.sorted().joinToString("\n\n") { blocks[it].text }
+    /** Lines of the same paragraph are joined with a space, separate pieces with a blank line. */
+    private fun selectedText(): String {
+        val sb = StringBuilder()
+        var lastGroup = Int.MIN_VALUE
+        selected.sorted().forEach { i ->
+            val b = blocks[i]
+            if (sb.isNotEmpty()) sb.append(if (b.group >= 0 && b.group == lastGroup) " " else "\n\n")
+            sb.append(b.text.trim())
+            lastGroup = b.group
+        }
+        return sb.toString()
+    }
 
     private fun updateCount() {
         countLabel.text = if (selected.isEmpty()) "${blocks.size} texts found" else "${selected.size} selected"
