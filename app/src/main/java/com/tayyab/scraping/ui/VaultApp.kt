@@ -40,6 +40,7 @@ sealed interface Screen {
     data object Home : Screen
     data class Detail(val id: Long) : Screen
     data object Settings : Screen
+    data object Insights : Screen
 }
 
 @Composable
@@ -134,6 +135,7 @@ fun VaultApp(
                     onDismissDetected = { detected.value = null },
                     onOpen = { screen = Screen.Detail(it) },
                     onSettings = { screen = Screen.Settings },
+                    onInsights = { screen = Screen.Insights },
                     onCopy = { onCopy(it, true) },
                     onShare = { Actions.share(ctx, it.combined(true)) },
                 )
@@ -151,6 +153,12 @@ fun VaultApp(
                         )
                     }
                 }
+                Screen.Insights -> InsightsScreen(
+                    clips = clips,
+                    onBack = { screen = Screen.Home },
+                    onOpen = { screen = Screen.Detail(it) },
+                    onMessage = { toast(it) },
+                )
                 Screen.Settings -> SettingsScreen(
                     clips = clips,
                     cursorOn = cursorOn,

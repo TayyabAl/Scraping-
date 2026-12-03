@@ -112,6 +112,9 @@ fun DetailScreen(
                     )
                 }
 
+                OrganizeCard(clip, onMessage)
+                ExtractCard(clip, onMessage)
+
                 SectionCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.Link, null, tint = Palette.Blue, modifier = Modifier.size(18.dp))

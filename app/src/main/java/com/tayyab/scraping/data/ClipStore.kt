@@ -16,6 +16,11 @@ data class Clip(
     val pinned: Boolean,
     val createdAt: Long,
     val updatedAt: Long,
+    val category: String = "",
+    /** 0 none, 1 low, 2 medium, 3 high */
+    val priority: Int = 0,
+    /** Follow-up reminder time, 0 = none */
+    val remindAt: Long = 0,
 ) {
     val isLinkedIn: Boolean
         get() = source.contains("linkedin", true) || link.contains("linkedin.com", true) || link.contains("lnkd.in", true)
@@ -143,6 +148,7 @@ object ClipStore {
             pinned = false,
             createdAt = now,
             updatedAt = now,
+            category = SmartText.categorize(body, link),
         )
         commit(listOf(clip) + list)
         return CaptureResult.SAVED to clip
@@ -160,7 +166,36 @@ object ClipStore {
     fun update(id: Long, text: String, link: String, note: String) {
         val c = get(id) ?: return
         val l = link.trim().let { if (it.isEmpty()) "" else LinkTools.normalizeUrl(it) }
-        put(c.copy(text = text.trim(), link = l, note = note.trim(), updatedAt = System.currentTimeMillis()))
+        put(
+            c.copy(
+                text = text.trim(), link = l, note = note.trim(), updatedAt = System.currentTimeMillis(),
+                category = c.category.ifBlank { SmartText.categorize(text, l) },
+            )
+        )
+    }
+
+    @Synchronized
+    fun setCategory(id: Long, category: String) {
+        val c = get(id) ?: return
+        put(c.copy(category = category))
+    }
+
+    @Synchronized
+    fun setPriority(id: Long, priority: Int) {
+        val c = get(id) ?: return
+        put(c.copy(priority = priority.coerceIn(0, 3)))
+    }
+
+    @Synchronized
+    fun setReminder(id: Long, at: Long) {
+        val c = get(id) ?: return
+        put(c.copy(remindAt = at))
+    }
+
+    /** Renames or removes (newName = "Other") a category on every clip. */
+    @Synchronized
+    fun moveCategory(from: String, to: String) {
+        commit(_clips.value.map { if (it.category == from) it.copy(category = to) else it })
     }
 
     @Synchronized
@@ -195,6 +230,11 @@ object ClipStore {
                     pinned = o.optBoolean("pinned"),
                     createdAt = o.optLong("createdAt"),
                     updatedAt = o.optLong("updatedAt", o.optLong("createdAt")),
+                    category = o.optString("category").ifBlank {
+                        SmartText.categorize(o.optString("text"), o.optString("link"))
+                    },
+                    priority = o.optInt("priority"),
+                    remindAt = o.optLong("remindAt"),
                 )
             }
         }
@@ -211,6 +251,7 @@ object ClipStore {
                         .put("id", c.id).put("text", c.text).put("link", c.link)
                         .put("source", c.source).put("note", c.note).put("pinned", c.pinned)
                         .put("createdAt", c.createdAt).put("updatedAt", c.updatedAt)
+                        .put("category", c.category).put("priority", c.priority).put("remindAt", c.remindAt)
                 )
             }
             val tmp = File(f.parentFile, f.name + ".tmp")

@@ -38,6 +38,15 @@ class MainActivity : ComponentActivity() {
         openId.value = intent?.getLongExtra(EXTRA_OPEN_ID, 0L) ?: 0L
 
         setContent {
+            val light = com.tayyab.scraping.ui.ThemeStore.current.isLight
+            androidx.compose.runtime.LaunchedEffect(light) {
+                enableEdgeToEdge(
+                    statusBarStyle = if (light) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    else SystemBarStyle.dark(Color.TRANSPARENT),
+                    navigationBarStyle = if (light) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    else SystemBarStyle.dark(Color.TRANSPARENT),
+                )
+            }
             ScrapingTheme {
                 VaultApp(
                     detected = detected,

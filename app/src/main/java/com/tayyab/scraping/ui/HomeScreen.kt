@@ -58,9 +58,13 @@ import androidx.compose.material.icons.outlined.AdsClick
 import androidx.compose.ui.platform.LocalContext
 import com.tayyab.scraping.data.Clip
 import com.tayyab.scraping.data.LinkTools
+import com.tayyab.scraping.data.Categories
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.NotificationsActive
 import java.util.Calendar
 
-private val filters = listOf("All", "LinkedIn", "With link", "Pinned")
+private val filters = listOf("All", "High priority", "Follow-ups", "Pinned", "LinkedIn", "With link")
 
 @Composable
 fun HomeScreen(
@@ -71,11 +75,15 @@ fun HomeScreen(
     onDismissDetected: () -> Unit,
     onOpen: (Long) -> Unit,
     onSettings: () -> Unit,
+    onInsights: () -> Unit,
     onCopy: (Clip) -> Unit,
     onShare: (Clip) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("All") }
+    var category by rememberSaveable { mutableStateOf("") }
+    val custom by Categories.custom.collectAsState()
+    val now = System.currentTimeMillis()
 
     val startOfDay = remember {
         Calendar.getInstance().apply {
@@ -87,11 +95,17 @@ fun HomeScreen(
             "LinkedIn" -> c.isLinkedIn
             "With link" -> c.link.isNotBlank()
             "Pinned" -> c.pinned
+            "High priority" -> c.priority == 3
+            "Follow-ups" -> c.remindAt > now
             else -> true
         }
-        f && (query.isBlank() || c.text.contains(query, true) || c.link.contains(query, true) ||
-            c.note.contains(query, true) || c.source.contains(query, true))
-    }
+        f && (category.isEmpty() || c.category == category) &&
+            (query.isBlank() || c.text.contains(query, true) || c.link.contains(query, true) ||
+                c.note.contains(query, true) || c.source.contains(query, true) || c.category.contains(query, true))
+    }.let { list -> if (filter == "High priority" || filter == "Follow-ups") list.sortedWith(
+        compareByDescending<Clip> { it.priority }.thenBy { if (it.remindAt > 0) it.remindAt else Long.MAX_VALUE }
+    ) else list }
+    val catCounts = clips.groupingBy { it.category }.eachCount()
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -108,6 +122,12 @@ fun HomeScreen(
                 }
                 Box(
                     Modifier.size(44.dp).clip(CircleShape).background(Palette.Surface).border(1.dp, Palette.Line, CircleShape)
+                        .clickable(onClick = onInsights),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Outlined.Insights, "Insights", tint = Palette.Gold, modifier = Modifier.size(20.dp)) }
+                Spacer(Modifier.width(10.dp))
+                Box(
+                    Modifier.size(44.dp).clip(CircleShape).background(Palette.Surface).border(1.dp, Palette.Line, CircleShape)
                         .clickable(onClick = onSettings),
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Outlined.Tune, "Settings", tint = Palette.Text, modifier = Modifier.size(20.dp)) }
@@ -117,7 +137,7 @@ fun HomeScreen(
         item {
             StatsStrip(
                 total = clips.size,
-                links = clips.count { it.link.isNotBlank() },
+                links = clips.count { it.remindAt > now },
                 today = clips.count { it.createdAt >= startOfDay },
             )
         }
@@ -125,6 +145,14 @@ fun HomeScreen(
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(filters) { f -> FilterTab(f, f == filter) { filter = f } }
+            }
+        }
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { CategoryTab("All categories", clips.size, category.isEmpty()) { category = "" } }
+                items(Categories.all().filter { (catCounts[it] ?: 0) > 0 || it in custom }) { c ->
+                    CategoryTab(c, catCounts[c] ?: 0, c == category) { category = if (category == c) "" else c }
+                }
             }
         }
         if (detected != null) {
@@ -148,7 +176,7 @@ private fun StatsStrip(total: Int, links: Int, today: Int) {
         Row(Modifier.fillMaxWidth().height(78.dp), verticalAlignment = Alignment.CenterVertically) {
             Stat("$total", "Captures", Modifier.weight(1f))
             VDivider()
-            Stat("$links", "With link", Modifier.weight(1f))
+            Stat("$links", "Follow-ups", Modifier.weight(1f))
             VDivider()
             Stat("$today", "Today", Modifier.weight(1f))
         }
@@ -240,6 +268,7 @@ private fun DetectedBanner(text: String, onSave: () -> Unit, onDismiss: () -> Un
 fun ClipCard(clip: Clip, onClick: () -> Unit, onCopy: () -> Unit, onShare: () -> Unit) {
     val shape = RoundedCornerShape(20.dp)
     val accent = when {
+        clip.priority > 0 -> priorityColor(clip.priority)
         clip.pinned -> Palette.Gold
         clip.isLinkedIn -> Palette.Blue
         else -> Palette.Line
@@ -255,9 +284,26 @@ fun ClipCard(clip: Clip, onClick: () -> Unit, onCopy: () -> Unit, onShare: () ->
                     clip.source.uppercase(), color = if (clip.isLinkedIn) Palette.Blue else Palette.Gold,
                     fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.SemiBold,
                 )
-                Text("  ·  " + relativeTime(clip.createdAt), color = Palette.Muted, fontSize = 11.5.sp)
+                if (clip.category.isNotBlank()) {
+                    Text("  ·  ", color = Palette.Muted, fontSize = 11.5.sp)
+                    Text(clip.category, color = Palette.Text.copy(alpha = 0.8f), fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                }
+                Text("  ·  " + relativeTime(clip.createdAt), color = Palette.Muted, fontSize = 11.5.sp, maxLines = 1)
                 Spacer(Modifier.weight(1f))
+                if (clip.priority > 0) {
+                    Text(
+                        priorityName(clip.priority).uppercase(), color = priorityColor(clip.priority),
+                        fontSize = 9.5.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(end = 6.dp),
+                    )
+                }
                 if (clip.pinned) Icon(Icons.Outlined.PushPin, "Pinned", tint = Palette.Gold, modifier = Modifier.size(15.dp).padding(end = 2.dp))
+            }
+            if (clip.remindAt > System.currentTimeMillis()) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                    Icon(Icons.Outlined.NotificationsActive, null, tint = Palette.Gold, modifier = Modifier.size(14.dp))
+                    Text("  Follow-up " + fullTime(clip.remindAt), color = Palette.Gold, fontSize = 11.5.sp)
+                }
             }
             Spacer(Modifier.height(8.dp))
             Text(
@@ -386,5 +432,22 @@ private fun CursorCard(on: Boolean) {
                 else Actions.open(ctx, "https://www.linkedin.com/feed/")
             }
         }
+    }
+}
+
+@Composable
+private fun CategoryTab(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier.clip(shape)
+            .background(if (selected) Palette.Gold.copy(alpha = 0.16f) else Palette.Surface)
+            .border(1.dp, if (selected) Palette.Gold else Palette.Line, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = if (selected) Palette.Text else Palette.Muted, fontSize = 12.5.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+        Text("  $count", color = Palette.Gold, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
     }
 }

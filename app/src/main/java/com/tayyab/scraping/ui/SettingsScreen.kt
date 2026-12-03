@@ -49,6 +49,19 @@ import com.tayyab.scraping.BuildConfig
 import com.tayyab.scraping.capture.QuickNotification
 import com.tayyab.scraping.data.Clip
 import com.tayyab.scraping.data.ClipStore
+import com.tayyab.scraping.data.Categories
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.TableChart
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.clip
 import com.tayyab.scraping.data.Prefs
 
 @Composable
@@ -65,6 +78,8 @@ fun SettingsScreen(
     var confirmClear by remember { mutableStateOf(false) }
     var linkedInOnly by remember { mutableStateOf(Prefs.bubbleLinkedInOnly) }
     var bubbleHidden by remember { mutableStateOf(Prefs.bubbleHidden) }
+    var newCat by remember { mutableStateOf("") }
+    val customCats by Categories.custom.collectAsState()
 
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) QuickNotification.show(ctx) else onMessage("Allow notifications to show the quick button")
@@ -81,6 +96,51 @@ fun SettingsScreen(
             Modifier.verticalScroll(rememberScrollState()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            SectionCard {
+                Eyebrow("Theme")
+                Spacer(Modifier.height(10.dp))
+                AppThemes.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 10.dp)) {
+                        pair.forEach { t -> ThemeSwatch(t, ThemeStore.current.key == t.key, Modifier.weight(1f)) { ThemeStore.set(t) } }
+                    }
+                }
+            }
+
+            SectionCard {
+                Eyebrow("Categories")
+                Text(
+                    "New captures are sorted automatically. Add your own and pick them on any capture.",
+                    color = Palette.Muted, fontSize = 12.5.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 6.dp, bottom = 6.dp),
+                )
+                Categories.all().forEach { c ->
+                    val isCustom = c in customCats
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(c, color = Palette.Text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        Text("${clips.count { it.category == c }}", color = Palette.Gold, fontSize = 13.sp)
+                        if (isCustom) {
+                            Text("  Remove", color = Palette.Danger, fontSize = 12.5.sp,
+                                modifier = Modifier.clickable { Categories.remove(c); onMessage("$c removed, items moved to Other") }.padding(4.dp))
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                    OutlinedTextField(
+                        value = newCat, onValueChange = { newCat = it }, singleLine = true,
+                        placeholder = { Text("New category") }, modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Palette.Gold, unfocusedBorderColor = Palette.Line,
+                            focusedTextColor = Palette.Text, unfocusedTextColor = Palette.Text, cursorColor = Palette.Gold,
+                        ),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    ActionPill(Icons.Outlined.Add, "Add", primary = true) {
+                        if (Categories.add(newCat)) { onMessage("Category added"); newCat = "" }
+                        else onMessage("Name empty or already exists")
+                    }
+                }
+            }
+
             SectionCard {
                 Eyebrow("How to capture")
                 Spacer(Modifier.height(8.dp))
@@ -138,6 +198,9 @@ fun SettingsScreen(
                         c.combined(true) + (if (c.note.isNotBlank()) "\nNote: ${c.note}" else "") +
                             "\n(${c.source}, ${fullTime(c.createdAt)})"
                     })
+                }
+                LinkRow(Icons.Outlined.TableChart, "Export to Excel (CSV)", "Category, priority, text, link, follow-up", Palette.Text) {
+                    if (clips.isEmpty()) onMessage("Vault is empty") else Export.csv(ctx, clips)
                 }
                 LinkRow(Icons.Outlined.DeleteSweep, "Clear vault", "Delete every capture", Palette.Danger) {
                     if (clips.isNotEmpty()) confirmClear = true
@@ -213,5 +276,27 @@ private fun LinkRow(
             Text(title, color = tint, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
             Text(sub, color = Palette.Muted, fontSize = 12.5.sp)
         }
+    }
+}
+
+@Composable
+private fun ThemeSwatch(t: ThemeColors, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier.clip(shape).background(t.bg)
+            .border(if (selected) 2.dp else 1.dp, if (selected) t.gold else Palette.Line, shape)
+            .clickable(onClick = onClick).padding(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(16.dp).clip(CircleShape).background(t.accent))
+            Spacer(Modifier.width(6.dp))
+            Box(Modifier.size(16.dp).clip(CircleShape).background(t.gold))
+            Spacer(Modifier.weight(1f))
+            if (selected) Icon(Icons.Outlined.Check, null, tint = t.gold, modifier = Modifier.size(16.dp))
+        }
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth().height(22.dp).clip(RoundedCornerShape(6.dp)).background(t.surface).border(1.dp, t.line, RoundedCornerShape(6.dp)))
+        Spacer(Modifier.height(8.dp))
+        Text(t.name, color = t.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     }
 }

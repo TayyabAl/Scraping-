@@ -10,6 +10,8 @@ class ScrapingApp : Application() {
         super.onCreate()
         Prefs.init(this)
         ClipStore.init(this)
+        com.tayyab.scraping.data.Categories.init(this)
+        com.tayyab.scraping.ui.ThemeStore.init(this)
         if (Prefs.quickNotification) QuickNotification.show(this)
     }
 }
